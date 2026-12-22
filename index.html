@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сканер документов</title>
+<meta name="theme-color" content="#1240e0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Сканер">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+@font-face{font-family:'Inter';font-weight:400 700;font-display:swap;src:url(fonts/inter-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Inter';font-weight:400 700;font-display:swap;src:url(fonts/inter-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Manrope';font-weight:600 800;font-display:swap;src:url(fonts/manrope-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Manrope';font-weight:600 800;font-display:swap;src:url(fonts/manrope-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a0d18);--card:light-dark(#f2f4fe,#141a2c);--ink:light-dark(#0b0d17,#eef0fa);--mute:light-dark(#5b6278,#9aa3bf);--line:light-dark(#dfe3f3,#262e48);
+--band:light-dark(#1240e0,#0f2a9a);--acc:light-dark(#1240e0,#7d9bff);--on:light-dark(#fff,#0a0d18);--soft:light-dark(#e3e9ff,#1c2a5e);--mark:#ffd43b;--neg:light-dark(#c4122f,#ff6b7d);--dark:#0a0d18}
+/* Айфоны до iOS 17.5 не знают light-dark(): для них светлая тема */
+@supports not (color:light-dark(#fff,#000)){:root{color-scheme:light;--bg:#fff;--card:#f2f4fe;--ink:#0b0d17;--mute:#5b6278;--line:#dfe3f3;--band:#1240e0;--acc:#1240e0;--on:#fff;--soft:#e3e9ff;--neg:#c4122f}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;font-weight:800;line-height:1.1;margin:0}
+h1{font-size:32px}h2{font-size:22px}
+p{margin:0}
+[hidden]{display:none!important}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);padding:8px 16px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button.pri{background:var(--acc);color:var(--on)}
+button.ico{background:none;width:44px;padding:0;color:inherit}
+button.del{color:var(--neg);background:none}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band :focus-visible,.dk :focus-visible{outline-color:var(--mark)}
+input[type=text],input[type=search],textarea{width:100%;min-height:44px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:16px}
+section{height:100%;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:960px;margin-inline:auto;padding-inline:16px}
+.scr{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.mute{color:var(--mute);font-size:14px}
+.band{background:var(--band);color:#fff;padding-block:16px;flex:none}
+.bar{display:flex;align-items:center;gap:4px;min-height:44px}
+.bar h2{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.band .bar button.ttl{flex:1;justify-content:flex-start;background:none;color:#fff;padding:0 4px;font:800 20px/1.2 Manrope,Inter,sans-serif;text-align:left}
+.ttl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.find{position:relative;margin-top:14px}.find svg{position:absolute;left:12px;top:12px;width:20px;height:20px;color:#fff;opacity:.8}
+.find input{background:#ffffff26;border-color:transparent;color:#fff;padding-left:42px}.find input::placeholder{color:#ffffffc9}
+
+/* список */
+.docs{display:grid;gap:4px;padding-block:12px 24px}
+.doc{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.doc>button:first-child{flex:1;background:none;justify-content:flex-start;gap:14px;padding:10px 0;text-align:left;font-weight:400;border-radius:8px}
+.cov{width:58px;height:76px;border-radius:6px;background:var(--card) center/contain no-repeat;border:1px solid var(--line);flex:none}
+.doc b{display:block;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.hero{padding-block:8px 32px;text-align:center}.hero svg{display:block;width:min(100%,460px);margin:0 auto}
+.hero h2{font-size:26px;margin-top:4px}.hero p{color:var(--mute);max-width:34em;margin:10px auto 0}
+.dock{flex:none;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+.dock .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding-block:8px}
+.dock button.t{flex-direction:column;gap:2px;background:none;font-size:13px;padding:4px;min-height:56px;line-height:1.2}
+.shoot{width:72px;height:72px;border-radius:50%;padding:0}.shoot svg.i{width:32px;height:32px}
+.dock .five{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding-inline:4px}.dock .five button.t{padding-inline:0;font-size:12px;font-weight:500;letter-spacing:-.01em}@media(max-width:350px){.dock .five button.t{font-size:10.5px}.selb button{padding-inline:4px;font-size:13px}}
+.one{margin-top:16px}.one>button{width:100%}.selb{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px;font-size:14px}.selb span{flex:1;min-width:max-content}.selb button{background:none;color:var(--acc);font-size:14px;padding-inline:8px}
+
+/* документ */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:16px;padding-block:16px 28px}
+.pg{position:relative}.pg.on>button:first-child{box-shadow:inset 0 0 0 3px var(--acc)}
+.ck{position:absolute;top:0;right:0;width:48px;height:48px;padding:0;background:none}.ck::after{content:'';width:26px;height:26px;border-radius:8px;border:2px solid #5b6278;background:#fffffff2 center/18px no-repeat}
+.ck[aria-checked=true]::after{border-color:#1240e0;background-color:#1240e0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 13 5 5L20 7'/%3E%3C/svg%3E")}
+.pg{display:flex;flex-direction:column;gap:6px}
+.pg>button:first-child{background:var(--card);padding:8px;height:200px;border-radius:12px}.pg img{max-width:100%;max-height:100%;box-shadow:0 1px 6px #0003;display:block}
+.pg div{display:flex;align-items:center;justify-content:space-between;font-size:14px;min-height:28px}
+.chk{color:var(--neg);font-weight:600}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border-radius:14px;padding:4px;gap:4px;margin-top:16px}
+.seg button{background:none;font-size:14px;line-height:1.2;padding:6px 8px}.seg button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.a4{position:relative;width:min(58vw,250px);aspect-ratio:210/297;margin:16px auto 0;background:#fff;box-shadow:0 2px 14px #0004}.a4 img{position:absolute}
+
+/* тёмные экраны: камера, края, страница */
+.dk{background:var(--dark);color:#fff;color-scheme:dark}
+.dk button:not(.pri){color:#fff}.dk .top{padding:8px;flex:none;display:flex;align-items:center;gap:4px}
+.dk .top span{flex:1;text-align:center;font-weight:600}
+.dk button.pri{background:#7d9bff;color:#0a0d18}
+.stage{flex:1;position:relative;overflow:hidden;touch-action:none}
+.tools{flex:none;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.tools button.t{flex:1;max-width:110px;flex-direction:column;gap:3px;background:none;font-size:13px;font-weight:500;padding:6px 2px;line-height:1.15}
+.tools button[aria-pressed=true]{color:var(--mark)!important}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+/* камера и готовый скан занимают весь экран, кнопки лежат поверх */
+#cam,#page{position:relative}#cam .stage,#page:not(.edit) .stage{position:absolute;inset:0}
+#cam>.top,#page>.top{z-index:2;background:linear-gradient(#000a,#0000);padding-bottom:20px}
+#cam>.low,#page>.low{z-index:2;margin-top:auto;background:linear-gradient(#0000,#000b 45%)}#page>.low{padding-top:36px}
+#page.edit>.top,#page.edit>.low{background:none;padding-block:0}#page.edit>.low{margin-top:0}#page.edit .stage{flex:1}
+#page.bare>.top,#page.bare>.low{visibility:hidden}
+#pgTools button.t svg{box-sizing:content-box;padding:12px;border-radius:50%;background:#5b5e68d9}#pgTools button.t{text-shadow:0 1px 3px #000}
+.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ov polygon{fill:#ffd43b2e;stroke:var(--mark);stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#camMsg{min-height:1.5em;text-align:center;font-weight:600;text-shadow:0 1px 4px #000;padding:0 16px}
+.camb{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 16px calc(16px + env(safe-area-inset-bottom))}
+#shut{width:74px;height:74px;border-radius:50%;background:#fff;border:5px solid var(--dark);box-shadow:0 0 0 4px #fff;padding:0}#shut:active{background:var(--mark)}
+#camEnd{justify-self:end}#camCnt{display:flex;align-items:center;gap:8px;font-weight:600}#camCnt img{width:44px;height:58px;object-fit:cover;border-radius:6px;border:2px solid #fff}
+.flash{animation:fl .25s}@keyframes fl{from{background:#fff}}
+#cropImg{position:absolute;display:block}
+.hd{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;background:none!important;min-height:0;padding:0;border-radius:50%;touch-action:none}
+.hd::after{content:'';width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--mark);box-shadow:0 1px 6px #0008}
+.hd.m::after{width:16px;height:16px;border-radius:4px;border-width:3px}
+#loupe{position:absolute;top:10px;width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 12px #000a;pointer-events:none}
+#pgBox{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;touch-action:none}#pgBox.zoom{touch-action:pan-x pan-y}
+#pgIn{position:relative;line-height:0;max-width:100%;max-height:100%}#pgIn>img{display:block;box-shadow:0 2px 16px #0009}
+#pgBox.zoom{place-items:start}#pgBox.zoom #pgIn{max-width:none;max-height:none}
+.fil{flex:none;display:flex;gap:8px;overflow-x:auto;padding:10px 12px}
+.fil button{flex:none;flex-direction:column;justify-content:flex-start;width:84px;padding:4px;gap:4px;font-size:13px;background:none;line-height:1.2;font-weight:500}
+.fil canvas{width:64px;height:76px;object-fit:cover;border-radius:8px;border:3px solid transparent;background:#fff2}.fil [aria-pressed=true]{color:var(--mark)!important}.fil [aria-pressed=true] canvas{border-color:var(--mark)}
+.sl{flex:none;display:grid;grid-template-columns:auto 1fr auto 1fr;gap:10px;align-items:center;padding:0 16px 6px;font-size:14px}.sl input{width:100%;height:36px;accent-color:var(--mark)}
+#sigBox{position:absolute;border:2px dashed #1240e0;touch-action:none;cursor:move;transform:translate(-50%,-50%)}#sigBox img{width:100%;display:block;pointer-events:none}
+#sigBox i{position:absolute;right:-20px;bottom:-20px;width:40px;height:40px;touch-action:none;cursor:nwse-resize;display:grid;place-items:center}#sigBox i::after{content:'';width:20px;height:20px;border-radius:50%;background:#1240e0;border:3px solid #fff}
+
+/* Айфон: вырез сверху, полоска снизу, программа с экрана «Домой» занимает весь экран */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}button,img,video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.ios body{height:100dvh}@media(display-mode:standalone){.ios,.ios body{height:100vh}}
+.ios #home>.band{padding-top:calc(16px + env(safe-area-inset-top))}.ios #doc>.band{padding-top:calc(8px + env(safe-area-inset-top))!important}
+.ios .dk>.top{padding-top:calc(8px + env(safe-area-inset-top))!important}
+.ios #toast{bottom:calc(108px + env(safe-area-inset-bottom))}.ios dialog{max-height:calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.inst{position:relative;margin-top:16px;padding:16px;border-radius:14px;background:var(--card)}.inst b{display:block;padding-right:44px;font-size:17px}.inst ol{margin:8px 0 0;padding-left:22px;display:grid;gap:6px}.inst li svg{width:20px;height:20px;vertical-align:-4px;color:var(--acc)}.inst .mute{margin-top:8px}.inst button{position:absolute;top:4px;right:4px}
+
+dialog{border:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:20px;overflow:auto}
+dialog::backdrop{background:#0009}
+dialog h2{margin-bottom:14px}
+.col{display:grid;gap:10px}.rowb{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.rowb button{flex:1 1 130px}
+.opt{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:14px;padding:10px 14px;cursor:pointer}
+.opt:has(:checked){border-color:var(--acc);background:var(--soft)}.opt input{width:20px;height:20px;accent-color:var(--acc);flex:none}.opt b{display:block;line-height:1.3}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px;border:2px solid var(--line);border-radius:99px;cursor:pointer}.chips label:has(:checked){border-color:var(--acc);background:var(--soft)}.chips input{accent-color:var(--acc);width:18px;height:18px}
+.menu button{justify-content:flex-start;width:100%;background:none;padding-inline:4px}
+progress{width:100%;height:10px;accent-color:var(--acc)}
+#pad{width:100%;aspect-ratio:2;background:#fff;border-radius:12px;border:2px solid var(--line);touch-action:none;display:block}
+textarea{min-height:180px;resize:vertical}
+#toast{position:fixed;left:50%;bottom:108px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;z-index:9;max-width:calc(100vw - 32px);width:max-content;text-align:center;font-weight:500}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<section id="home">
+ <header class="band"><div class="wrap"><h1>Сканер</h1>
+  <div class="find" id="findBox"><svg class="i"><use href="#i-find"/></svg><input id="q" type="search" placeholder="Название или текст документа" aria-label="Поиск" autocomplete="off"></div></div></header>
+ <div class="scr"><div class="wrap">
+  <p id="noDb" class="mute" style="padding-top:12px" hidden>Браузер не разрешил хранение: документы пропадут, когда вы закроете страницу. Сохраняйте файлы сразу.</p>
+  <div class="inst" id="inst" hidden><b>Поставьте «Сканер» на экран «Домой»</b><button class="ico" data-a="instoff" aria-label="Скрыть подсказку"><svg class="i"><use href="#i-x"/></svg></button>
+   <ol><li>Нажмите в Safari «Поделиться» <svg class="i" aria-hidden="true"><use href="#i-share"/></svg>. Если такой кнопки не видно, сначала «…».</li><li>Выберите «На экран „Домой“» и «Добавить».</li><li>Открывайте «Сканер» значком с экрана.</li></ol>
+   <p class="mute">Ссылка открылась внутри мессенджера? Сначала откройте её в Safari.</p></div>
+  <div class="hero" id="hero">
+   <svg viewBox="0 0 460 330" role="img" aria-label="Лист бумаги на столе, найденные края выделены рамкой">
+    <path d="M0 96 460 40V330H0Z" fill="#8a5a3a"/><path d="M0 150 460 98M0 216 460 170M0 284 460 246" stroke="#774a2d" stroke-width="3"/>
+    <ellipse cx="398" cy="118" rx="44" ry="20" fill="#6a4026"/><ellipse cx="390" cy="104" rx="44" ry="20" fill="#e9e4da"/><ellipse cx="390" cy="101" rx="34" ry="14" fill="#5b3420"/>
+    <path d="M152 88 322 74 372 306 112 312Z" fill="#5d3821"/><path d="M144 78 314 64 360 292 100 302Z" fill="#fdfcf7"/><path d="M144 78 314 64 326 122 100 302Z" fill="#fff"/>
+    <path d="M170 104 252 97" stroke="#1240e0" stroke-width="10" stroke-linecap="round"/><path d="M162 134 294 123M156 158 300 146M151 182 304 170M146 206 246 198M139 238 316 226M133 262 320 250" stroke="#aeb4c6" stroke-width="6" stroke-linecap="round"/>
+    <path d="M144 78 314 64 360 292 100 302Z" fill="#ffd43b26" stroke="#ffd43b" stroke-width="5" stroke-linejoin="round"/>
+    <g fill="#fff" stroke="#ffd43b" stroke-width="5"><circle cx="144" cy="78" r="10"/><circle cx="314" cy="64" r="10"/><circle cx="360" cy="292" r="10"/><circle cx="100" cy="302" r="10"/></g></svg>
+   <h2>Снимите первый документ</h2>
+   <p>Края листа найдутся сами, страница выровняется и посветлеет. Готовый скан сохраняется в Word, PDF или JPG.</p>
+   <p>Снимки остаются на этом устройстве.</p>
+  </div>
+  <div class="docs" id="docs"></div>
+ </div></div>
+ <div class="dock"><div class="wrap">
+  <button class="t" data-a="gallery"><svg class="i"><use href="#i-img"/></svg>Фото или PDF</button>
+  <button class="pri shoot" data-a="shoot" aria-label="Снять документ"><svg class="i"><use href="#i-cam"/></svg></button>
+  <button class="t" data-a="idmode"><svg class="i"><use href="#i-id"/></svg>Паспорт, карта</button>
+ </div></div>
+</section>
+
+<section id="doc" hidden>
+ <header class="band" style="padding-block:8px"><div class="wrap bar"><button class="ico" data-a="back" aria-label="Назад"><svg class="i"><use href="#i-back"/></svg></button><button class="ttl" data-a="rename" aria-label="Переименовать"><span id="docName"></span></button><button class="ico" data-a="docmenu" aria-label="Действия с документом"><svg class="i"><use href="#i-more"/></svg></button></div></header>
+ <div class="scr"><div class="wrap">
+  <div class="one" id="oneBar"><button class="pri" data-a="onefile"><svg class="i"><use href="#i-save"/></svg>Сохранить одним файлом</button><div class="selb"><span id="selN" aria-live="polite"></span><button data-a="selall">Выбрать все</button><button data-a="selnone">Снять выбор</button></div></div>
+  <div class="seg" id="sheetSeg"><button data-sheet="pages">Каждая отдельно</button><button data-sheet="one">Все на одном A4</button></div>
+  <div class="a4" id="a4"></div>
+  <div class="grid" id="grid"></div>
+ </div></div>
+ <div class="dock"><div class="wrap five">
+  <button class="t" data-a="shoot"><svg class="i"><use href="#i-cam"/></svg>Снять ещё</button><button class="t" data-a="gallery"><svg class="i"><use href="#i-img"/></svg>Добавить</button><button class="t" data-a="ocrdoc"><svg class="i"><use href="#i-txt"/></svg>Текст</button><button class="t" data-a="share" id="shareB"><svg class="i"><use href="#i-share"/></svg>Поделиться</button><button class="t" data-a="export"><svg class="i"><use href="#i-save"/></svg>Сохранить</button>
+ </div></div>
+</section>
+
+<section id="cam" class="dk" hidden>
+ <div class="top"><button class="ico" data-a="back" aria-label="Закрыть камеру"><svg class="i"><use href="#i-x"/></svg></button><span id="camT"></span><button class="ico" id="torch" aria-label="Подсветка" aria-pressed="false" hidden><svg class="i"><use href="#i-bolt"/></svg></button></div>
+ <div class="stage" id="camSt"><video id="vid" playsinline muted autoplay></video><svg class="ov" id="camOv"><polygon points=""/></svg></div>
+ <div class="low"><p id="camMsg" aria-live="polite"></p><div class="tools" style="padding-bottom:0"><button id="autoB" aria-pressed="true" style="background:none">Автосъёмка включена</button></div>
+ <div class="camb"><div id="camCnt"></div><button id="shut" aria-label="Снять"></button><button class="pri" id="camEnd" hidden>Готово</button></div></div>
+</section>
+
+<section id="crop" class="dk" hidden>
+ <div class="top"><button class="ico" data-a="back" aria-label="Назад"><svg class="i"><use href="#i-back"/></svg></button><span id="cropT">Проверьте края</span><button class="pri" data-a="cropok">Готово</button></div>
+ <div class="stage" id="cropSt"><canvas id="cropImg"></canvas><svg class="ov" id="cropOv"><polygon points=""/></svg><div id="hds"></div><canvas id="loupe" width="240" height="240" hidden></canvas></div>
+ <div class="tools"><button class="t" data-a="cropauto"><svg class="i"><use href="#i-scan"/></svg>Найти края</button><button class="t" data-a="cropfull"><svg class="i"><use href="#i-full"/></svg>Весь кадр</button><button class="t" data-a="croprot"><svg class="i"><use href="#i-rot"/></svg>Повернуть</button></div>
+</section>
+
+<section id="page" class="dk" hidden>
+ <div class="top"><button class="ico" data-a="back" aria-label="Назад к документу"><svg class="i"><use href="#i-back"/></svg></button><button class="ico" data-a="prev" aria-label="Предыдущая страница"><svg class="i"><use href="#i-l"/></svg></button><span id="pgT"></span><button class="ico" data-a="next" aria-label="Следующая страница"><svg class="i"><use href="#i-r"/></svg></button><button class="ico" data-a="delpage" aria-label="Удалить страницу"><svg class="i"><use href="#i-del"/></svg></button></div>
+ <div class="stage"><div id="pgBox"><div id="pgIn"><img id="pgImg" alt="Скан страницы"><div id="sigBox" hidden><img alt="Подпись"><i></i></div></div></div></div>
+ <div class="low"><div id="filP" hidden><div class="fil" id="fil"></div><div class="sl"><label for="br">Яркость</label><input id="br" type="range" min="-50" max="50"><label for="ct">Контраст</label><input id="ct" type="range" min="-50" max="50"></div>
+ <div class="tools"><button class="t" data-a="recrop"><svg class="i"><use href="#i-crop"/></svg>Края</button><button class="t" data-a="rot"><svg class="i"><use href="#i-rot"/></svg>Повернуть</button><button class="t" data-a="sign"><svg class="i"><use href="#i-pen"/></svg>Подпись</button><button class="t" data-a="editoff" style="color:var(--mark)"><svg class="i"><path d="m5 13 5 5L20 7"/></svg>Готово</button></div></div>
+ <div class="tools" id="pgTools"><button class="t" data-a="edit"><svg class="i"><use href="#i-pen"/></svg>Править</button><button class="t" data-a="shoot"><svg class="i"><use href="#i-cam"/></svg>Снять ещё</button><button class="t" data-a="ocrpage"><svg class="i"><use href="#i-txt"/></svg>Текст</button><button class="t" data-a="export"><svg class="i"><use href="#i-save"/></svg>Сохранить</button></div>
+ <div class="tools" id="sigTools" hidden><button data-a="sigcancel" style="background:#fff2">Отмена</button><button class="pri" data-a="sigok">Поставить подпись</button></div></div>
+</section>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<input id="fGal" type="file" accept="image/*,application/pdf" multiple hidden>
+<input id="fCap" type="file" accept="image/*" capture="environment" hidden>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-5-5"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-4 3 2 4-5 5 5"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="2"/><circle cx="8.500" cy="11" r="2"/><path d="M5.500 16c.6-1.500 5.400-1.500 6 0M14.500 10h4M14.500 14h4"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol><symbol id="i-l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="i-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01" stroke-width="3.500"/></symbol>
+<symbol id="i-txt" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M12 9v7"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M9 8h6l1 8H8z"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+<symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/></symbol>
+<symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 2v15h15M2 7h15v15"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 20c4 0 4-9 7-9s-1 7 2 7 2-3 4-3 2 2 5 2M14 8l5-5 2 2-5 5-3 1z"/></symbol>
+<symbol id="i-del" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+</defs></svg>
+<script>window.SCAN_WEB=1</script>
+<script src="engine.js"></script>
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8),p2=n=>String(n).padStart(2,'0');
+const pl=(n,a,b,c)=>n+' '+(n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?b:c);
+const day=t=>{const d=new Date(t);return `${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`},FULL=()=>[[0,0],[1,0],[1,1],[0,1]];
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem('scan_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('scan_'+k,JSON.stringify(v))}catch(e){}}};
+/* Android-приложение (scanner/android) даёт мост Native, библиотеки лежат внутри него */
+const NAT=window.Native||null;
+/* Сборка для сайта (scanner/iphone) кладёт библиотеки рядом и ставит SCAN_WEB; HOMEAPP — открыто значком с экрана «Домой» */
+const WEB=!!window.SCAN_WEB&&!NAT,LIB=NAT||WEB?new URL('lib/',document.baseURI).href:'',IOS=!NAT&&(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),HOMEAPP=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+if(IOS)document.documentElement.classList.add('ios');
+let toastT;const toast=(s,ms=3500)=>{const e=$('toast');clearTimeout(toastT);e.hidden=!s;e.textContent=s||'';if(s&&ms)toastT=setTimeout(()=>e.hidden=true,ms)};
+
+/* ---------- хранилище: IndexedDB, а если запрещена — память ---------- */
+const mem={docs:new Map,pages:new Map,kv:new Map};let idb=null;
+const rq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const openDb=async()=>{try{const r=indexedDB.open('skaner',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('docs',{keyPath:'id'});d.createObjectStore('pages',{keyPath:'id'});d.createObjectStore('kv',{keyPath:'id'})};idb=await Promise.race([rq(r),new Promise((_,no)=>setTimeout(no,4000))]);navigator.storage?.persist?.().catch(()=>{})}catch(e){$('noDb').hidden=false}};
+/* Safari ненадёжно хранит в базе сами файлы (в приватной вкладке — совсем никак), поэтому на Айфоне кладём их содержимое */
+const pack=async o=>{if(!IOS)return o;const r={...o};for(const k in r)if(r[k] instanceof Blob)r[k]={buf:await new Response(r[k]).arrayBuffer(),mime:r[k].type};return r};
+const unpack=o=>{if(IOS&&o)for(const k in o)if(o[k]?.buf instanceof ArrayBuffer)o[k]=new Blob([o[k].buf],{type:o[k].mime});return o};
+const db={
+ get:(s,id)=>idb?rq(idb.transaction(s).objectStore(s).get(id)).then(unpack):Promise.resolve(mem[s].get(id)),
+ all:s=>idb?rq(idb.transaction(s).objectStore(s).getAll()).then(a=>a.map(unpack)):Promise.resolve([...mem[s].values()]),
+ put:async(s,o)=>{if(!idb){mem[s].set(o.id,o);return}const v=await pack(o);return new Promise((ok,no)=>{const t=idb.transaction(s,'readwrite');t.objectStore(s).put(v);t.oncomplete=()=>ok();t.onerror=t.onabort=()=>{toast(t.error?.name==='QuotaExceededError'?'На устройстве закончилось место':'Не удалось сохранить на устройстве',6000);no(t.error)}})},
+ del:(s,id)=>idb?rq(idb.transaction(s,'readwrite').objectStore(s).delete(id)):Promise.resolve(mem[s].delete(id))
+};
+
+/* Снимок 12 Мп (4000×3000) обрабатывается без уменьшения; больше — не хватит памяти телефона */
+const MAX=IOS?4032:4300,AREA=IOS?12.3e6:1e9; /* Safari не создаёт холст больше 16,7 Мп и держит память старых холстов, поэтому free() */
+const free=c=>{if(IOS&&c)c.width=c.height=0};
+/* ---------- обработка в фоне ---------- */
+let wk=null,wn=0;const wq=new Map;
+try{wk=new Worker('engine.js');wk.onmessage=e=>{const p=wq.get(e.data.id);wq.delete(e.data.id);if(p)e.data.err?p.no(new Error(e.data.err)):p.ok(e.data.res)};
+ wk.onerror=()=>{wk=null;for(const p of wq.values())p.redo();wq.clear()}}catch(e){wk=null}
+/* остатки стола по краям убираем только у обрезанных листов: не у паспортов, карт и целых картинок */
+const tidyOn=p=>doc?.kind!=='id'&&!Engine.isFull(p.quad);
+const local=(op,img,opt)=>{if(op==='detect')return Engine.detect(img,opt?.fast);if(op==='render')return Engine.render(img,opt);const b=Engine.warped(img,opt),o={};for(const k in Engine.FILTERS)o[k]=Engine.FILTERS[k](b);return o};
+const work=(op,img,opt)=>new Promise((ok,no)=>{const redo=()=>{try{ok(local(op,img,opt))}catch(e){no(e)}};if(!wk)return redo();const id=++wn;wq.set(id,{ok,no,redo});wk.postMessage({id,op,img:{data:img.data,width:img.width,height:img.height},opt})});
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const toBlob=(c,q=.9,t='image/jpeg')=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('blob')),t,q));
+const pix=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height);
+const fromPix=r=>{const c=canvas(r.width,r.height);c.getContext('2d').putImageData(new ImageData(r.data,r.width,r.height),0,0);return c};
+async function pic(blob,max){ /* файл -> холст, с учётом поворота EXIF */
+ let im,w,h;try{if(IOS)throw 0;im=await createImageBitmap(blob,{imageOrientation:'from-image'});w=im.width;h=im.height}
+ catch(e){im=new Image();const u=URL.createObjectURL(blob);im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}w=im.naturalWidth;h=im.naturalHeight}
+ const k=Math.min(1,max/Math.max(w,h),Math.sqrt(AREA/(w*h))),c=canvas(w*k,h*k),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);im.close?.();return c;
+}
+const small=(c,max)=>{const k=Math.min(1,max/Math.max(c.width,c.height)),o=canvas(c.width*k,c.height*k),x=o.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,o.width,o.height);return o};
+const load=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+async function draw(p,src){ /* пересчитать готовую страницу */
+ const own=!src;src=src||await pic(p.src,MAX);
+ const c=fromPix(await work('render',pix(src),{quad:p.quad,rot:p.rot,filter:p.filter,br:p.br,ct:p.ct,max:MAX,tidy:tidyOn(p)})),x=c.getContext('2d'),L=Math.max(c.width,c.height);
+ for(const s of p.sigs||[]){const im=await load(s.img),w=s.w*L,h=w*im.height/im.width;x.save();x.translate(s.x*c.width,s.y*c.height);x.rotate(s.a*Math.PI/2);x.drawImage(im,-w/2,-h/2,w,h);x.restore()}
+ p.out=await toBlob(c,.94);p.w=c.width;p.h=c.height;const t=small(c,420);p.thumb=await toBlob(t,.8);free(t);free(c);if(own)free(src);
+ await db.put('pages',p);await touch();
+}
+
+/* ---------- состояние и переходы ---------- */
+/* sel — id отмеченных страниц: выбор не сбивается при перестановке */
+const sel=new Set,picked=()=>sel.size?pages.filter(p=>sel.has(p.id)):pages;
+let docs=[],doc=null,pages=[],pg=null,view='home',mode='doc',after='page',moving=false;
+const urls=new Map,url=b=>{if(!urls.has(b))urls.set(b,URL.createObjectURL(b));return urls.get(b)},freeUrls=()=>{for(const u of urls.values())URL.revokeObjectURL(u);urls.clear()};
+const VIEWS=['home','doc','cam','crop','page'],DEPTH={home:0,doc:1,page:2,cam:2,crop:3};
+function show(v){if(view==='cam'&&v!=='cam')camStop();view=v;VIEWS.forEach(n=>$(n).hidden=n!==v);if(v!=='page')edit=bare=false;NAT?.full?.(v==='cam');toast('');if(v==='home')drawHome();if(v==='doc')drawDoc();if(v==='page')drawPage();if(v==='crop')cropLayout()}
+/* одна запись истории на глубину: системная кнопка «Назад» идёт на экран выше */
+function go(v){try{if(DEPTH[v]>(history.state?.d||0))for(let d=(history.state?.d||0)+1;d<=DEPTH[v];d++)history.pushState({d},'');else if(DEPTH[v]!==(history.state?.d||0))history.replaceState({d:DEPTH[v]},'')}catch(e){}show(v)}
+const parent=()=>view==='crop'?(cropNew||!doc?'doc':'page'):view==='page'?'doc':view==='cam'?(shots.length||doc?'doc':'home'):'home';
+function back(){if($('dlg').open)return $('dlg').close();if(view==='home')return;
+ if(view==='page'&&!$('sigBox').hidden)return sigEnd();if(view==='page'&&edit){edit=false;return pgUi()}
+ const t=parent();try{history.replaceState({d:DEPTH[t]},'')}catch(e){}
+ if(view==='cam')return camDone();show(t)}
+addEventListener('popstate',()=>{const was=$('dlg').open||(view==='page'&&(edit||!$('sigBox').hidden));if(view==='home'&&!was)return;back();try{if(was)history.pushState({d:DEPTH[view]},'')}catch(e){}});
+
+async function touch(){if(!doc)return;doc.upd=Date.now();doc.pages=pages.map(p=>p.id);doc.cover=pages[0]?.thumb||null;doc.text=pages.map(p=>p.text||'').join(' ');await db.put('docs',doc);const i=docs.findIndex(d=>d.id===doc.id);if(i<0)docs.push(doc);else docs[i]=doc}
+async function openDoc(id){doc=docs.find(d=>d.id===id);pages=(await Promise.all(doc.pages.map(i=>db.get('pages',i)))).filter(Boolean);freeUrls();moving=false;sel.clear();go('doc')}
+function newDoc(kind){const d=new Date();doc={id:uid(),name:(kind==='id'?'Документ ':'Скан ')+day(d)+` ${p2(d.getHours())}.${p2(d.getMinutes())}`,made:+d,upd:+d,kind,sheet:kind==='id'?'one':'pages',pages:[]};pages=[];sel.clear()}
+
+function drawHome(){
+ doc=null;pages=[];pg=null;const q=$('q').value.trim().toLowerCase(),l=docs.filter(d=>!q||(d.name+' '+(d.text||'')).toLowerCase().includes(q)).sort((a,b)=>b.upd-a.upd);
+ $('hero').hidden=docs.length>0;$('findBox').hidden=!docs.length;
+ $('docs').innerHTML=l.map(d=>`<div class="doc"><button data-open="${d.id}"><span class="cov"${d.cover?` style="background-image:url(${url(d.cover)})"`:''}></span><span><b>${esc(d.name)}</b><span class="mute">${day(d.upd)}, ${pl(d.pages.length,'страница','страницы','страниц')}</span></span></button><button class="ico" data-menu="${d.id}" aria-label="Действия: ${esc(d.name)}">${ico('more')}</button></div>`).join('')||(docs.length?'<p class="mute" style="padding:24px 0">Ничего не нашлось. Поиск по содержанию работает там, где текст уже распознан.</p>':'');
+}
+function drawDoc(){
+ if(!doc)return show('home');$('docName').textContent=doc.name;
+ const many=pages.length>1;$('sheetSeg').hidden=!many&&doc.sheet!=='one';document.querySelectorAll('[data-sheet]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sheet===doc.sheet));
+ const one=doc.sheet==='one'&&pages.length;$('a4').hidden=!one;
+ if(one)$('a4').innerHTML=Engine.layout(pages.map(p=>[p.w,p.h])).flat().map(c=>`<img alt="" src="${url(pages[c.i].thumb)}" style="left:${c.x/2.1}%;top:${c.y/2.97}%;width:${c.w/2.1}%;height:${c.h/2.97}%">`).join('');
+ $('oneBar').hidden=!pages.length;$('selN').textContent=`Выбрано ${sel.size} из ${pages.length}`;document.querySelector('[data-a=selall]').disabled=sel.size===pages.length;document.querySelector('[data-a=selnone]').disabled=!sel.size;
+ $('grid').innerHTML=pages.map((p,i)=>`<div class="pg${sel.has(p.id)?' on':''}"><button data-page="${i}" aria-label="Открыть страницу ${i+1}"><img alt="" src="${url(p.thumb)}"></button><button class="ck" role="checkbox" data-sel="${i}" aria-checked="${sel.has(p.id)}" aria-label="Выбрать страницу ${i+1}"></button><div>${moving?`<button class="ico" data-mv="${i},-1" aria-label="Страницу ${i+1} раньше" ${i?'':'disabled'}>${ico('l')}</button><span>${i+1}</span><button class="ico" data-mv="${i},1" aria-label="Страницу ${i+1} позже" ${i<pages.length-1?'':'disabled'}>${ico('r')}</button>`:`<span>${i+1}</span>${p.chk?'<span class="chk">Проверьте края</span>':''}`}</div></div>`).join('')||'<p class="mute">Страниц нет. Снимите новую или добавьте фото.</p>';
+}
+
+/* ---------- добавление снимков ---------- */
+let pdfjs=null;const PDFJS=LIB||'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('net'))};document.head.append(s)});
+async function pdfPages(file,cb){
+ if(!pdfjs){await script(PDFJS+'pdf.min.js');pdfjs=window.pdfjsLib;
+  /* с чужого домена Worker не запускается: оборачиваем в blob */
+  pdfjs.GlobalWorkerOptions.workerSrc=LIB?PDFJS+'pdf.worker.min.js':URL.createObjectURL(new Blob([`importScripts("${PDFJS}pdf.worker.min.js")`],{type:'text/javascript'}))}
+ const d=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+ for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),v=p.getViewport({scale:1}),vp=p.getViewport({scale:2400/Math.max(v.width,v.height)}),c=canvas(vp.width,vp.height);await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;await cb(c,i,d.numPages)}
+}
+/* raw — исходный файл (хранится как есть, без повторного сжатия), hint — рамка с экрана камеры */
+async function addCanvas(c,pdf,raw,hint){
+ const p={id:uid(),src:raw&&/^image\/(jpeg|png|webp)$/.test(raw.type)?raw:await toBlob(c,.95),quad:FULL(),rot:0,filter:pdf||doc.kind==='id'?'orig':FN[ls.get('filter')]?ls.get('filter'):'magic',br:0,ct:0,sigs:[],text:''};
+ if(!pdf){const r=await work('detect',pix(small(c,1100)));p.quad=r.quad;if(!r.conf&&hint)p.quad=onPhoto(hint,c);p.chk=!r.conf&&!hint}
+ pages.push(p);try{await draw(p,c)}catch(e){pages.splice(pages.indexOf(p),1);throw e}return p;
+}
+/* видео с камеры — середина кадра фото: переносим рамку с экрана на снимок */
+function onPhoto({q,w,h},c){const k=Math.min(c.width/w,c.height/h),ox=(c.width-w*k)/2,oy=(c.height-h*k)/2;return q.map(p=>[(ox+p[0]*w*k)/c.width,(oy+p[1]*h*k)/c.height])}
+let busy=false;
+async function addFiles(files,kind,hints=[]){
+ files=[...files];if(!files.length||busy)return;busy=true;if(!doc)newDoc(kind||'doc');
+ let bad=0,last=null,n=0;const start=pages.length;
+ for(const f of files){n++;toast(files.length>1?`Обрабатываю ${n} из ${files.length}…`:'Обрабатываю снимок…',0);
+  try{if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||''))await pdfPages(f,async(c,i,t)=>{toast(`Страница PDF ${i} из ${t}…`,0);last=null;await addCanvas(c,true);free(c)});else {const c=await pic(f,MAX);last=await addCanvas(c,false,f,hints[n-1]);free(c)}}catch(e){console.warn(e);bad++}}
+ busy=false;toast('');
+ if(pages.length===start){if(!pages.length){doc=null;go('home')}else go(view==='page'?'page':'doc');return toast('Не получилось открыть файл. Подходят JPG, PNG, WebP и PDF.',6000)}
+ /* края найдены — сразу готовый скан; ручная правка только если не нашлись */
+ if(pages.length-start===1&&last){if(last.chk)await cropOpen(last,true);else if(doc.kind==='id')go('doc');else{pg=pages.indexOf(last);go('page')}}else go('doc');
+ if(bad)toast(`Не открылось файлов: ${bad}`,6000);
+}
+const top0=(()=>{try{return window.top===window}catch(e){return false}})();
+/* Везде сначала живая камера с подсветкой краёв; если её не дают — окно с объяснением */
+function shoot(kind){mode=doc?doc.kind:kind||'doc';if(navigator.mediaDevices?.getUserMedia)camStart();else camNo(top0?'NotFoundError':'NotAllowedError')}
+function camNo(err){
+ const inCl=!top0,no=err==='NotAllowedError';
+ openDlg(`<h2>Камера не включилась</h2><p>${NAT?'Разрешите доступ к камере: Настройки телефона → Приложения → Сканер → Разрешения → Камера. Затем нажмите «Попробовать ещё».':IOS&&!inCl?(no?(HOMEAPP?'Закройте «Сканер», откройте снова и на вопрос про камеру ответьте «Разрешить». ':'На вопрос про камеру ответьте «Разрешить». ')+'Если вопрос не появляется: Настройки → Приложения → Safari → Камера → «Разрешить» (в старых iOS: Настройки → Safari → Камера).':'Камера занята или не ответила. Закройте другие программы с камерой и попробуйте ещё раз.'):inCl&&no?'Приложение Claude не пускает страницы к камере. Откройте эту же страницу в браузере Chrome и нажмите «Разрешить», когда он спросит про камеру.':no?'Разрешите доступ к камере в настройках сайта: значок слева от адреса страницы. Затем нажмите «Попробовать ещё».':'Камера не найдена или занята другим приложением.'}</p>
+ <div class="rowb">${inCl&&no?'<button class="pri" id="cnU">Скопировать адрес для Chrome</button>':''}<button id="cnA">Попробовать ещё</button><button id="cnG">Выбрать готовое фото</button>${IOS?'<button id="cnS">Снять обычной камерой</button>':''}</div>`);
+ if($('cnS'))$('cnS').onclick=()=>{dlg.close();$('fCap').click()};
+ if($('cnU'))$('cnU').onclick=async()=>{try{await navigator.clipboard.writeText(PAGE);$('cnU').textContent='Адрес скопирован'}catch(e){$('cnU').outerHTML=`<input type="text" readonly aria-label="Адрес страницы" value="${PAGE}">`}};
+ $('cnA').onclick=()=>{dlg.close();camStart()};$('cnG').onclick=()=>{dlg.close();$('fGal').click()};
+}
+const PAGE=location.href.split('#')[0];
+$('fCap').onchange=$('fGal').onchange=async e=>{const f=[...e.target.files];e.target.value='';await addFiles(f,mode)};
+
+/* ---------- живая камера ---------- */
+let noPhoto=0,stream=null,shots=[],camT=0,quads=[],armed=true,auto=ls.get('auto',true),shooting=false,camRun=0;
+async function camStart(keep){
+ if(!keep)shots=[];quads=[];armed=true;camShots();const run=++camRun;go('cam');$('camT').textContent=mode==='id'?'Паспорт, карта: снимайте все стороны':'Наведите на документ';$('camMsg').textContent='Включаю камеру…';autoLabel();
+ /* claude.ai после «Разрешить» перезагружает страницу: запоминаем, что хотели снимать */
+ try{sessionStorage.setItem('scan_cam',JSON.stringify({t:Date.now(),mode,doc:doc?.id}))}catch(e){}
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}});
+  if(run!==camRun||view!=='cam'){s.getTracks().forEach(t=>t.stop());return}
+  stream=s;$('vid').srcObject=s;await $('vid').play().catch(()=>{});$('camMsg').textContent='';camFlag();const cp=s.getVideoTracks()[0].getCapabilities?.();$('torch').hidden=!cp?.torch;$('torch').setAttribute('aria-pressed',false);look(run)}
+ catch(e){console.warn('camera',e.name);if(run!==camRun)return;
+  if(!top0)await new Promise(ok=>setTimeout(ok,900)); /* если страница сейчас перезагрузится, окно не нужно */
+  if(run!==camRun)return;camFlag();camRun++;if(shots.length)return camDone();go(doc?'doc':'home');camNo(e.name)}
+}
+const camFlag=()=>{try{const v=JSON.parse(sessionStorage.getItem('scan_cam'));sessionStorage.removeItem('scan_cam');return v&&Date.now()-v.t<90000?v:null}catch(e){return null}};
+function camStop(){camRun++;clearTimeout(camT);stream?.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null;$('camOv').firstElementChild.setAttribute('points','')}
+const autoLabel=()=>{$('autoB').textContent=auto?'Автосъёмка включена':'Автосъёмка выключена';$('autoB').setAttribute('aria-pressed',auto)};
+$('autoB').onclick=()=>{auto=!auto;ls.set('auto',auto);quads=[];autoLabel()};
+$('torch').onclick=async()=>{const on=$('torch').getAttribute('aria-pressed')!=='true';try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]});$('torch').setAttribute('aria-pressed',on)}catch(e){}};
+const gap=(a,b)=>Math.max(...a.map((p,i)=>Math.hypot(p[0]-b[i][0],p[1]-b[i][1])));
+/* видео на весь экран, но срезаем не больше четверти кадра: иначе края листа окажутся за экраном */
+const camScale=(b,v)=>{const x=b.width/v.videoWidth,y=b.height/v.videoHeight;return Math.min(Math.max(x,y),Math.min(x,y)*1.34)};
+let lookC=null;
+async function look(run){
+ const v=$('vid');if(run!==camRun)return;
+ if(v.videoWidth&&!shooting&&!document.hidden){
+  const k=440/Math.max(v.videoWidth,v.videoHeight),c=lookC=lookC||canvas(1,1);c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,c.width,c.height);
+  let r;try{r=await work('detect',pix(c),{fast:true})}catch(e){}
+  if(run!==camRun)return;
+  const ok=r&&r.conf>.6,b=$('camSt').getBoundingClientRect(),s=camScale(b,v),w=v.videoWidth*s,h=v.videoHeight*s,ox=(b.width-w)/2,oy=(b.height-h)/2;
+  Object.assign(v.style,{inset:'auto',left:ox+'px',top:oy+'px',width:w+'px',height:h+'px'});
+  $('camOv').firstElementChild.setAttribute('points',ok?r.quad.map(p=>`${ox+p[0]*w},${oy+p[1]*h}`).join(' '):'');
+  if(!ok){quads=[];if(!r||r.conf===0)armed=true;$('camMsg').textContent=shots.length?'':'Положите лист на контрастный фон'}
+  else{quads.push(r.quad);if(quads.length>6)quads.shift();if(!armed&&shots.length&&gap(r.quad,shots.at(-1).q||r.quad)>.12)armed=true;
+   const still=!r.cut&&quads.length===6&&quads.every(q=>gap(q,r.quad)<.025);
+   $('camMsg').textContent=r.cut?'Отодвиньте телефон: лист не помещается':!auto?'':!armed?'Снято. Поменяйте страницу':still?'':'Держите ровно…';
+   if(auto&&armed&&still&&!shooting)await snap(r.quad)}
+ }
+ if(run===camRun)camT=setTimeout(()=>look(run),180);
+}
+async function snap(q){
+ const v=$('vid');if(shooting||!v.videoWidth)return;shooting=true;
+ try{let blob=null;const tr=stream.getVideoTracks()[0];
+  /* просим у камеры самый крупный снимок, но не больше 12 Мп; кадр видео — только если фото дважды не вышло */
+  if('ImageCapture' in window&&noPhoto<(IOS?1:2))try{$('camMsg').textContent='Снимаю, не двигайте телефон…';const ic=new ImageCapture(tr);
+   if(tr.capS===undefined){tr.capS=null;const m=await Promise.race([ic.getPhotoCapabilities(),new Promise(ok=>setTimeout(ok,1500))]).catch(()=>null);if(m?.imageWidth?.max>0&&m?.imageHeight?.max>0){const k=Math.min(1,4096/Math.max(m.imageWidth.max,m.imageHeight.max));tr.capS={imageWidth:Math.round(m.imageWidth.max*k),imageHeight:Math.round(m.imageHeight.max*k)}}}
+   blob=await Promise.race([tr.capS?ic.takePhoto(tr.capS):ic.takePhoto(),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),IOS?5000:9000))]);noPhoto=0}catch(e){noPhoto++}
+  if(!blob){const c=canvas(v.videoWidth,v.videoHeight);c.getContext('2d').drawImage(v,0,0);blob=await toBlob(c,.95);free(c)}
+  shots.push({blob,q,w:v.videoWidth,h:v.videoHeight});armed=false;quads=[];navigator.vibrate?.(40);$('camSt').classList.remove('flash');void $('camSt').offsetWidth;$('camSt').classList.add('flash');camShots()}
+ catch(e){toast('Снимок не получился, попробуйте ещё раз')}finally{shooting=false}
+}
+function camShots(){$('camEnd').hidden=!shots.length;$('camCnt').innerHTML=shots.length?`<img alt="" src="${url(shots.at(-1).blob)}">${shots.length}`:''}
+$('shut').onclick=()=>snap(quads.at(-1));$('camEnd').onclick=()=>camDone();
+async function camDone(){const f=shots.map(s=>s.blob),hn=shots.map(s=>s.q&&{q:s.q,w:s.w,h:s.h});shots=[];camStop();if(f.length)await addFiles(f,mode,hn);else go(doc?'doc':'home')}
+
+/* ---------- края ---------- */
+let cp=null,cc=null,cq=null,cr=0,cbox=null,cropNew=false;
+async function cropOpen(p,isNew){pg=pages.indexOf(p);cropNew=!!isNew;cp=p;cq=p.quad.map(a=>a.slice());cr=p.rot;cc=small(await pic(p.src,MAX),1600);$('cropT').textContent=p.chk?'Края не нашлись, поставьте углы':'Края листа';go('crop')}
+/* экранные координаты с учётом поворота: rot по часовой */
+const toScr=([x,y])=>{const r=cr&3;return r===1?[1-y,x]:r===2?[1-x,1-y]:r===3?[y,1-x]:[x,y]},frScr=([x,y])=>{const r=cr&3;return r===1?[y,1-x]:r===2?[1-x,1-y]:r===3?[1-y,x]:[x,y]};
+function cropLayout(){
+ if(!cc)return;const s=$('cropSt').getBoundingClientRect(),odd=cr&1,iw=odd?cc.height:cc.width,ih=odd?cc.width:cc.height,k=Math.min((s.width-48)/iw,(s.height-48)/ih),w=iw*k,h=ih*k,d=Math.min(2,devicePixelRatio||1),c=$('cropImg');
+ cbox={x:(s.width-w)/2,y:(s.height-h)/2,w,h};c.width=w*d;c.height=h*d;Object.assign(c.style,{left:cbox.x+'px',top:cbox.y+'px',width:w+'px',height:h+'px'});
+ const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(cr*Math.PI/2);x.scale(k*d,k*d);x.drawImage(cc,-cc.width/2,-cc.height/2);
+ const N=['Левый верхний угол','Правый верхний угол','Правый нижний угол','Левый нижний угол','Верхний край','Правый край','Нижний край','Левый край'];
+ $('hds').innerHTML=N.map((n,i)=>`<button class="hd${i>3?' m':''}" data-h="${i}" aria-label="${n}"></button>`).join('');cropDraw();
+}
+const at=p=>{const [x,y]=toScr(p);return [cbox.x+x*cbox.w,cbox.y+y*cbox.h]};
+function cropDraw(){const S=cq.map(at);$('cropOv').firstElementChild.setAttribute('points',S.map(p=>p.join()).join(' '));
+ [...$('hds').children].forEach((h,i)=>{const p=i<4?S[i]:[(S[i-4][0]+S[(i-3)%4][0])/2,(S[i-4][1]+S[(i-3)%4][1])/2];h.style.left=p[0]+'px';h.style.top=p[1]+'px'})}
+const cl1=v=>Math.min(1,Math.max(0,v)),convexQ=q=>{let s=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],c=q[(i+2)%4],z=Math.sign((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]));if(!z||s&&z!==s)return false;s=z}return true};
+function moveH(i,base,dx,dy){ /* dx,dy — доли экранного кадра */
+ const q=base.map(p=>p.slice()),ids=i<4?[i]:[i-4,(i-3)%4];
+ for(const j of ids){const s=toScr(base[j]);q[j]=frScr([cl1(s[0]+dx),cl1(s[1]+dy)])}
+ if(convexQ(q)){cq=q;cropDraw()}
+}
+function loupe(i){const l=$('loupe');if(i==null)return l.hidden=true;const s=i<4?at(cq[i]):(a=>[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2])([at(cq[i-4]),at(cq[(i-3)%4])]);
+ l.hidden=false;l.style.left=s[0]<$('cropSt').clientWidth/2?'auto':'10px';l.style.right=s[0]<$('cropSt').clientWidth/2?'10px':'auto';
+ const x=l.getContext('2d'),c=$('cropImg'),d=c.width/cbox.w,r=30*d;x.fillStyle='#0a0d18';x.fillRect(0,0,240,240);x.drawImage(c,(s[0]-cbox.x)*d-r,(s[1]-cbox.y)*d-r,2*r,2*r,0,0,240,240);
+ x.strokeStyle='#ffd43b';x.lineWidth=3;x.beginPath();x.moveTo(120,95);x.lineTo(120,145);x.moveTo(95,120);x.lineTo(145,120);x.stroke()}
+let drag=null;
+$('hds').onpointerdown=e=>{const h=e.target.closest('.hd');if(!h)return;e.preventDefault();h.setPointerCapture(e.pointerId);drag={i:+h.dataset.h,x:e.clientX,y:e.clientY,q:cq.map(p=>p.slice())};loupe(drag.i)};
+$('hds').onpointermove=e=>{if(!drag)return;moveH(drag.i,drag.q,(e.clientX-drag.x)/cbox.w,(e.clientY-drag.y)/cbox.h);loupe(drag.i)};
+$('hds').onpointerup=$('hds').onpointercancel=()=>{drag=null;loupe(null)};
+$('hds').onkeydown=e=>{const h=e.target.closest('.hd'),m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!h||!m)return;e.preventDefault();const k=e.shiftKey?10:2;moveH(+h.dataset.h,cq,m[0]*k/cbox.w,m[1]*k/cbox.h)};
+addEventListener('resize',()=>{if(view==='crop')cropLayout();if(view==='page')fit()});
+const pgRO=new ResizeObserver(()=>{if(view==='page'){fit();if(sig)sigDraw()}});pgRO.observe($('pgBox'));
+const turn=(p,n=1)=>{p.rot=(p.rot+n)&3;for(let i=0;i<n;i++)for(const s of p.sigs||[]){[s.x,s.y]=[1-s.y,s.x];s.a=(s.a+1)&3}};
+async function cropOk(){if(busy)return;busy=true;toast('Выравниваю…',0);const p=cp;p.quad=cq;p.chk=false;turn(p,(cr-p.rot)&3);p.text='';try{await draw(p);toast('')}catch(e){toast('Не удалось обработать страницу',5000)}busy=false;go(cropNew&&doc.kind==='id'?'doc':'page')}
+
+/* ---------- страница ---------- */
+const FN={magic:'Чёткий',orig:'Как на фото',light:'Светлее',gray:'Серый',bw:'Чёрно-белый'};
+/* zm — увеличение; edit — панель правки; bare — кнопки спрятаны касанием */
+let zm=1,edit=false,bare=false;
+function pgUi(){const s=!$('sigBox').hidden,P=$('page').classList;P.toggle('edit',edit||s);P.toggle('bare',bare&&!edit&&!s);$('sigTools').hidden=!s;$('pgTools').hidden=s||edit;$('filP').hidden=s||!edit;NAT?.full?.(view==='cam'||view==='page'&&bare&&!edit&&!s);fit()}
+const zoom=z=>{zm=Math.min(8,Math.max(1,z));if(zm<1.05)zm=1;$('pgBox').classList.toggle('zoom',zm>1);fit()};
+function fit(){const b=$('pgBox'),p=pages[pg];if(!p)return;const k=Math.min(b.clientWidth/p.w,b.clientHeight/p.h)*zm,i=$('pgImg');i.style.width=p.w*k+'px';i.style.height=p.h*k+'px'}
+function drawPage(){
+ const p=pages[pg];if(!p)return show('doc');$('pgT').textContent=`${pg+1} из ${pages.length}`;zm=1;$('pgBox').classList.remove('zoom');$('pgImg').src=url(p.out);pgUi();
+ document.querySelector('[data-a=prev]').disabled=!pg;document.querySelector('[data-a=next]').disabled=pg>=pages.length-1;$('br').value=p.br;$('ct').value=p.ct;fit();strip(p);
+}
+let stripFor='';
+async function strip(p){
+ const key=p.id+p.rot+JSON.stringify(p.quad);
+ if(stripFor!==key||!$('fil').children.length){stripFor=key;$('fil').innerHTML=Object.keys(FN).map(k=>`<button data-f="${k}"><canvas width="96" height="114"></canvas>${FN[k]}</button>`).join('');mark(p);
+  const c=await pic(p.src,900),r=await work('previews',pix(c),{quad:p.quad,rot:p.rot,max:260,tidy:tidyOn(p)});if(stripFor!==key)return;
+  for(const b of $('fil').children){const s=fromPix(r[b.dataset.f]),t=b.firstElementChild,k=Math.max(t.width/s.width,t.height/s.height);t.getContext('2d').drawImage(s,(t.width-s.width*k)/2,0,s.width*k,s.height*k)}}
+ mark(p);
+}
+const mark=p=>{for(const b of $('fil').children)b.setAttribute('aria-pressed',b.dataset.f===p.filter)};
+/* правки идут друг за другом; пока считается одна, запоминается только последняя */
+let job=null,again=false;
+async function redo(){const p=pages[pg];if(job){again=true;return job}
+ job=(async()=>{toast('Применяю…',0);do{again=false;await draw(p)}while(again);toast('')})().catch(()=>toast('Не удалось обработать страницу',5000)).finally(()=>job=null);
+ await job;if(view==='page'&&pages[pg]===p)drawPage()}
+$('fil').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=pages[pg];p.filter=b.dataset.f;if(doc.kind!=='id')ls.set('filter',p.filter);mark(p);redo()};
+$('br').onchange=$('ct').onchange=()=>{const p=pages[pg];p.br=+$('br').value;p.ct=+$('ct').value;redo()};
+/* касание прячет кнопки, двойное — увеличивает, два пальца — плавно, вбок — соседняя страница */
+function zoomAt(z,cx,cy){const b=$('pgBox'),r=$('pgImg').getBoundingClientRect(),x=(cx-r.left)/r.width,y=(cy-r.top)/r.height,o=b.getBoundingClientRect();zoom(z);const i=$('pgImg');b.scrollLeft=x*i.offsetWidth-(cx-o.left);b.scrollTop=y*i.offsetHeight-(cy-o.top)}
+let tapT=0,tapAt=0,tch=null;
+$('pgBox').onclick=e=>{if(!$('sigBox').hidden)return;const n=performance.now();clearTimeout(tapT);if(n-tapAt<300){tapAt=0;return zoomAt(zm>1?1:2.6,e.clientX,e.clientY)}tapAt=n;tapT=setTimeout(()=>{if(view==='page'&&!edit){bare=!bare;pgUi()}},300)};
+const two=t=>[Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
+$('pgBox').addEventListener('touchstart',e=>{if(!$('sigBox').hidden)return tch=null;const t=e.touches;tch=t.length===2?{d:two(t)[0],z:zm}:t.length===1&&zm===1?{x:t[0].clientX,y:t[0].clientY}:null},{passive:true});
+$('pgBox').addEventListener('touchmove',e=>{if(e.touches.length!==2||!tch?.d)return;e.preventDefault();const [d,x,y]=two(e.touches);zoomAt(tch.z*d/tch.d,x,y)},{passive:false});
+$('pgBox').addEventListener('touchend',e=>{if(!tch||tch.d)return;const t=e.changedTouches[0],dx=t.clientX-tch.x;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(t.clientY-tch.y))ACT[dx<0?'next':'prev']();tch=null});
+
+/* ---------- окна ---------- */
+const dlg=$('dlg');let dlgEnd=null;
+const openDlg=(html,end)=>{dlgEnd=null;dlg.innerHTML=html;dlgEnd=end||null;if(!dlg.open)dlg.showModal()};
+dlg.addEventListener('close',()=>{const f=dlgEnd;dlgEnd=null;f?.()});dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();if(e.target.closest('[data-x]'))dlg.close()});
+function ask(title,text,yes,fn){openDlg(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="rowb"><button data-x>Отмена</button><button class="pri" id="yes" style="background:var(--neg)">${esc(yes)}</button></div>`);$('yes').onclick=()=>{dlg.close();fn()}}
+function rename(d){openDlg(`<h2>Название</h2><form id="rf"><input type="text" id="rn" maxlength="120" aria-label="Название документа" value="${esc(d.name)}"><div class="rowb"><button type="button" data-x>Отмена</button><button class="pri">Сохранить</button></div></form>`);$('rn').select();
+ $('rf').onsubmit=async e=>{e.preventDefault();const v=$('rn').value.trim();if(!v)return;d.name=v;await db.put('docs',d);dlg.close();show(view)}}
+async function delDoc(d){for(const i of d.pages)await db.del('pages',i);await db.del('docs',d.id);docs=docs.filter(x=>x!==d);doc=null;go('home');toast('Документ удалён')}
+function docMenu(d,inside){openDlg(`<h2>${esc(d.name)}</h2><div class="menu"><button data-m="exp">${ico('save')}Сохранить в файл</button><button data-m="ren">${ico('pen')}Переименовать</button>${inside&&pages.length>1?`<button data-m="mv">${ico('crop')}${moving?'Закончить перестановку':'Поменять порядок страниц'}</button>`:''}<button class="del" data-m="del">${ico('del')}Удалить документ</button></div>`);
+ dlg.querySelector('.menu').onclick=async e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(!m)return;dlg.close();
+  if(m==='ren')rename(d);if(m==='mv'){moving=!moving;drawDoc()}if(m==='exp'){if(!inside)await openDoc(d.id);exportDlg()}
+  if(m==='del')ask('Удалить документ?',`«${d.name}», ${pl(d.pages.length,'страница','страницы','страниц')}. Вернуть его не получится.`,'Удалить',()=>delDoc(d))}}
+
+/* ---------- сохранение ---------- */
+const A4=1/Math.SQRT2,bytes=async b=>new Uint8Array(await b.arrayBuffer());
+const fname=(n,ext)=>(n.replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,100)||'Скан')+'.'+ext;
+async function build(fmt,lite,list=pages){
+ const J=[];if(fmt!=='text')for(const p of list){let b=p.out,w=p.w,h=p.h;if(lite){const c=small(await pic(p.out,MAX),1500);b=await toBlob(c,.7);w=c.width;h=c.height}J.push({jpeg:await bytes(b),w,h})}
+ const one=doc.sheet==='one',lay=one&&fmt!=='text'?Engine.layout(J.map(j=>[j.w,j.h])):null;
+ const T={word:['docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],pdf:['pdf','application/pdf'],jpg:J.length>1?['zip','application/zip']:['jpg','image/jpeg']};T.text=T.word;
+ let d;
+ if(fmt==='text')d=Engine.docx(list.map(p=>({text:p.text})),doc.name);
+ else if(fmt==='word')d=Engine.docx(one?[{margin:12,rows:lay.map(r=>r.map(c=>({jpeg:J[c.i].jpeg,w:c.w*.985,h:c.h*.985})))}]:J.map(j=>{const L=j.w>j.h,W=(L?297:210)-20,H=(L?210:297)-22,k=Math.min(W/j.w,H/j.h);return {landscape:L,margin:10,rows:[[{jpeg:j.jpeg,w:j.w*k,h:j.h*k}]]}}),doc.name);
+ else if(fmt==='pdf')d=Engine.pdf(one?[{w:210,h:297,items:lay.flat().map(c=>({jpeg:J[c.i].jpeg,iw:J[c.i].w,ih:J[c.i].h,x:c.x,y:c.y,w:c.w,h:c.h}))}]:J.map(j=>{const L=j.w>j.h,W=L?297:210,H=L?210:297,k=Math.min(W/j.w,H/j.h),w=j.w*k,h=j.h*k;return {w:W,h:H,items:[{jpeg:j.jpeg,iw:j.w,ih:j.h,x:(W-w)/2,y:(H-h)/2,w,h}]}}),doc.name);
+ else d=J.length>1?Engine.zip(J.map((j,i)=>[`${p2(i+1)}.jpg`,j.jpeg])):J[0].jpeg;
+ return new File([d],fname(doc.name,T[fmt][0]),{type:T[fmt][1]});
+}
+let cd=null;const cdP=(async()=>{try{cd=await window.claude?.use?.('downloads')||null}catch(e){}})();
+async function natSend(f,share){ /* файл уходит в Android кусками base64 */
+ let e=NAT.begin(f.name,f.type);if(e)throw new Error(e);const b=await bytes(f),N=600000;
+ for(let i=0;i<b.length;i+=N){let s='';const c=b.subarray(i,i+N);for(let j=0;j<c.length;j+=8190)s+=String.fromCharCode.apply(null,c.subarray(j,j+8190));if(e=NAT.chunk(btoa(s)))throw new Error(e)}
+ if(e=NAT.end(!!share))throw new Error(e)}
+async function saveFile(f){
+ if(NAT)try{await natSend(f);return toast('Файл сохранён: Загрузки → Сканер',5000)}catch(e){console.warn(e);return toast('Файл не сохранился. Проверьте свободное место.',6000)}
+ if(window.claude?.use){await cdP;if(!cd)return toast('Здесь файл сохранить нельзя. Откройте страницу в браузере телефона или на компьютере.',7000);
+  try{await cd.save({filename:f.name,data:f});return toast('Файл сохранён')}catch(e){return toast(e.code==='declined'?'Сохранение отменено':e.code==='host_unavailable'?'Это приложение не умеет сохранять файлы. Откройте страницу в браузере.':e.code==='rate_limited'?'Подождите немного и нажмите ещё раз':'Файл не сохранился, попробуйте ещё раз',7000)}}
+ /* на Айфоне файл сохраняют через системное окно: «Сохранить в Файлы» */
+ if(IOS&&canShare(f))try{await navigator.share({files:[f]});return toast('Готово')}catch(e){if(e.name==='AbortError')return toast('Файл не сохранён: окно закрыто');
+  if(e.name==='NotAllowedError'){openDlg(`<h2>Файл готов</h2><p>${esc(f.name)}</p><div class="rowb"><button data-x>Отмена</button><button class="pri" id="again1">Сохранить</button></div>`);return $('again1').onclick=()=>{dlg.close();saveFile(f)}}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Файл сохранён в загрузки');
+}
+const IOSAVE=IOS?'<p class="mute">Откроется окно Айфона. Чтобы оставить файл на телефоне, выберите «Сохранить в Файлы».</p>':'';
+const canShare=f=>!!NAT||top0&&!!navigator.canShare?.({files:[f]});
+$('shareB').hidden=!canShare(new File(['1'],'a.pdf',{type:'application/pdf'}));
+/* Отмеченные страницы (или все) одним файлом: в «Загрузки» либо в другое приложение */
+function oneDlg(share){
+ const list=picked().slice();if(!list.length)return toast('В документе нет страниц');
+ const F=[['word','Word','.docx'],['pdf','PDF','.pdf']];let cur=ls.get('fmt1','word'),file=null,run=0;
+ openDlg(`<h2>${share?'Поделиться':'Сохранить одним файлом'}</h2><form id="of" class="col"><p class="mute">${list.length===pages.length?'Все страницы: '+list.length:(list.length>1?'Страницы: ':'Страница: ')+list.map(p=>pages.indexOf(p)+1).join(', ')}</p>${F.map(([k,n,s])=>`<label class="opt"><input type="radio" name="fmt1" value="${k}" ${k===cur?'checked':''}><span><b>${n}</b><span class="mute">${s}</span></span></label>`).join('')}<div><label class="mute" for="ofn">Имя файла</label><input type="text" id="ofn" maxlength="100" autocomplete="off" value="${esc(doc.name)}"></div><p class="mute" id="ofi" aria-live="polite"></p>${IOSAVE}<div class="rowb" style="margin-top:0"><button type="button" data-x>Отмена</button><button class="pri" id="ofs" disabled>${share?'Поделиться':'Сохранить'}</button></div></form>`,()=>run++);
+ const make=async()=>{const r=++run;file=null;$('ofs').disabled=true;$('ofi').textContent='Готовлю файл…';
+  try{const f=await build(cur,false,list);if(r!==run)return;file=f;$('ofi').textContent='Размер: '+(f.size>1e6?(f.size/1048576).toFixed(1).replace('.',',')+' МБ':Math.max(1,Math.round(f.size/1024))+' КБ');$('ofs').disabled=false}
+  catch(e){console.warn(e);if(r===run)$('ofi').textContent='Не удалось собрать файл.'}};
+ dlg.querySelectorAll('[name=fmt1]').forEach(i=>i.onchange=()=>{cur=i.value;ls.set('fmt1',cur);make()});
+ $('of').onsubmit=async e=>{e.preventDefault();if(!file)return;const f=new File([file],fname($('ofn').value.trim()||doc.name,cur==='word'?'docx':'pdf'),{type:file.type});
+  if(!share){dlg.close();return saveFile(f)}
+  $('ofs').disabled=true;
+  try{if(NAT)await natSend(f,true);else await navigator.share(IOS?{files:[f]}:{files:[f],title:f.name});dlg.close()}
+  catch(x){if($('ofs'))$('ofs').disabled=false;if(x.name!=='AbortError'&&$('ofi'))$('ofi').textContent='Не получилось отправить файл.'}};
+ make();
+}
+function exportDlg(){
+ if(!pages.length)return toast('В документе нет страниц');
+ const F=[['word','Word','Страницы как в скане, .docx'],['text','Word с текстом','Распознанный текст, его можно править'],['pdf','PDF','Удобно отправлять и печатать'],['jpg','JPG',pages.length>1?'Все страницы картинками, архив .zip':'Одна картинка']];let cur=ls.get('fmt','word'),lite=ls.get('lite',false),file=null,run=0;
+ openDlg(`<h2>Сохранить документ</h2><div class="col">${F.map(([k,n,s])=>`<label class="opt"><input type="radio" name="fmt" value="${k}" ${k===cur?'checked':''}><span><b>${n}</b><span class="mute">${s}</span></span></label>`).join('')}<label class="opt" id="liteL"><input type="checkbox" id="lite" ${lite?'checked':''}><span><b>Уменьшить размер</b><span class="mute">Для почты и сайтов с ограничением</span></span></label></div><p class="mute" id="fi" style="margin-top:12px" aria-live="polite"></p>${IOSAVE}<div class="rowb"><button id="shr" hidden>Поделиться</button><button class="pri" id="sav" disabled>Сохранить</button></div>`,()=>run++);
+ const make=async()=>{const r=++run;file=null;$('sav').disabled=true;$('shr').hidden=true;$('liteL').hidden=cur==='text';
+  if(cur==='text'&&pages.some(p=>!p.text)){$('fi').textContent='Текст ещё не распознан.';$('sav').disabled=false;$('sav').textContent='Распознать текст';return}
+  $('sav').textContent='Сохранить';$('fi').textContent='Готовлю файл…';
+  try{const f=await build(cur,lite);if(r!==run)return;file=f;$('fi').textContent=`${f.name}, ${f.size>1e6?(f.size/1048576).toFixed(1).replace('.',',')+' МБ':Math.max(1,Math.round(f.size/1024))+' КБ'}`;$('sav').disabled=false;$('shr').hidden=!(NAT||top0&&navigator.canShare?.({files:[f]}))}
+  catch(e){if(r===run)$('fi').textContent='Не удалось собрать файл.'}};
+ dlg.querySelectorAll('[name=fmt]').forEach(i=>i.onchange=()=>{cur=i.value;ls.set('fmt',cur);make()});$('lite').onchange=e=>{lite=e.target.checked;ls.set('lite',lite);make()};
+ $('sav').onclick=async()=>{if(!file)return ocrDlg(pages,exportDlg);const f=file;dlg.close();await saveFile(f)};
+ $('shr').onclick=()=>NAT?natSend(file,true).then(()=>dlg.close()).catch(()=>{$('fi').textContent='Не получилось отправить файл.'}):navigator.share(IOS?{files:[file]}:{files:[file],title:doc.name}).then(()=>dlg.close()).catch(()=>{});
+ make();
+}
+
+/* ---------- распознавание текста (Tesseract, на устройстве) ---------- */
+const TJ=LIB||'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/',LANG={rus:'Русский',deu:'Немецкий',fra:'Французский',eng:'Английский'};let ow=null,owL='',onP=()=>{};
+/* Заранее кладём язык в кэш браузера, чтобы показать ход загрузки; сам Tesseract возьмёт его оттуда */
+async function fetchLang(code,cb){const r=await fetch(`ocr/${code}.traineddata.gz`);if(!r.ok)throw new Error('lang');const rd=r.body.getReader();let n=0;for(;;){const {done,value}=await rd.read();if(done)break;cb(n+=value.length)}}
+async function ocr(langs){
+ const key=langs.join('+');if(ow&&owL===key)return ow;if(ow){await ow.terminate();ow=null}
+ if(!window.Tesseract)await script(TJ+'tesseract.min.js');
+ const got={};await Promise.all(langs.map(l=>fetchLang(l,n=>{got[l]=n;onP(null,`Загружаю языки: ${(Object.values(got).reduce((a,b)=>a+b,0)/1048576).toFixed(1).replace('.',',')} МБ`)})));
+ onP(null,'Запускаю распознавание…');
+ ow=await Tesseract.createWorker(langs,1,{langPath:new URL('ocr',document.baseURI).href,workerPath:TJ+'worker.min.js',corePath:LIB?TJ.slice(0,-1):'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',workerBlobURL:!LIB,cacheMethod:'none',logger:m=>{if(m.status==='recognizing text')onP(m.progress)}});owL=key;return ow;
+}
+function ocrDlg(list,then){
+ let stop=false;const have=list.every(p=>p.text);
+ const edit=()=>{openDlg(`<h2>Текст</h2><div class="col">${list.map((p,i)=>`<div><label class="mute" for="tx${i}">Страница ${pages.indexOf(p)+1}</label><textarea id="tx${i}" data-t="${i}">${esc(p.text)}</textarea></div>`).join('')}</div><div class="rowb"><button id="again">Распознать заново</button><button id="cpy">Скопировать</button><button class="pri" data-x>Готово</button></div>`,save);
+   $('again').onclick=()=>{dlgEnd=null;save();pick()};
+   $('cpy').onclick=async()=>{const t=[...dlg.querySelectorAll('textarea')].map(a=>a.value).join('\n\n');try{await navigator.clipboard.writeText(t)}catch(e){const a=dlg.querySelector('textarea');a.select();document.execCommand('copy')}$('cpy').textContent='Скопировано'}};
+ const save=async()=>{for(const a of dlg.querySelectorAll('textarea')){const p=list[a.dataset.t];if(p.text!==a.value){p.text=a.value;await db.put('pages',p)}}await touch()};
+ const pick=()=>{const L=ls.get('langs',['rus','deu']);openDlg(`<h2>Распознать текст</h2><p style="margin-bottom:12px">На каких языках документ? Чем меньше отмечено, тем точнее и быстрее.</p><div class="chips">${Object.keys(LANG).map(k=>`<label><input type="checkbox" value="${k}" ${L.includes(k)?'checked':''}>${LANG[k]}</label>`).join('')}</div><div id="op" style="margin-top:16px" hidden><progress id="opb" max="1"></progress><p class="mute" id="opt" aria-live="polite"></p></div><div class="rowb"><button data-x>Отмена</button><button class="pri" id="goO">Распознать</button></div>`,()=>stop=true);stop=false;
+  $('goO').onclick=async()=>{const l=[...dlg.querySelectorAll('.chips input:checked')].map(i=>i.value);if(!l.length)return;ls.set('langs',l);$('goO').disabled=true;$('op').hidden=false;$('opt').textContent='Загружаю распознавание…';let n=0;
+   onP=(v,s)=>{if(!$('opb'))return;if(v==null){$('opb').removeAttribute('value');$('opt').textContent=s}else{$('opb').value=(n+v)/list.length;$('opt').textContent=`Страница ${n+1} из ${list.length}`}};
+   try{const w=await ocr(l);
+    for(const p of list){if(stop)return;const c=fromPix(await work('render',pix(await pic(p.src,MAX)),{quad:p.quad,rot:p.rot,filter:'gray',max:2600}));onP(0);const r=await w.recognize(c);if(stop)return;p.text=(r.data.text||'').trim()||' ';await db.put('pages',p);n++}
+    await touch();dlgEnd=null;if(then)then();else edit()}
+   catch(e){console.warn(e);if(!stop&&$('opt')){$('opb').value=0;$('opt').textContent='Не получилось. Для первого распознавания нужен интернет.';$('goO').disabled=false}}}};
+ have&&!then?edit():pick();
+}
+
+/* ---------- подпись ---------- */
+let sig=null;
+async function signDlg(){
+ const old=await db.get('kv','sig');
+ openDlg(`<h2>Подпись</h2><p class="mute" style="margin-bottom:10px">Распишитесь пальцем в поле</p><canvas id="pad" width="1000" height="500"></canvas><div class="rowb">${old?'<button id="sOld">Прошлая подпись</button>':''}<button id="sClr">Стереть</button><button class="pri" id="sOk" disabled>Дальше</button></div>`);
+ const c=$('pad'),x=c.getContext('2d');let l=null,b=[1e4,1e4,0,0];x.lineCap=x.lineJoin='round';x.strokeStyle='#14248a';x.lineWidth=9;
+ const P=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+ const dot=p=>{x.beginPath();x.moveTo(...(l||p));x.lineTo(...p);x.stroke();l=p;b=[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])];$('sOk').disabled=false};
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);l=null;dot(P(e))};c.onpointermove=e=>{if(l)for(const q of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e])dot(P(q))};c.onpointerup=c.onpointercancel=()=>l=null;
+ $('sClr').onclick=()=>{x.clearRect(0,0,1000,500);b=[1e4,1e4,0,0];$('sOk').disabled=true};
+ $('sOk').onclick=async()=>{const m=8,X=Math.max(0,b[0]-m),Y=Math.max(0,b[1]-m),o=canvas(Math.min(1000,b[2]+m)-X,Math.min(500,b[3]+m)-Y);o.getContext('2d').drawImage(c,-X,-Y);const img=o.toDataURL('image/png');await db.put('kv',{id:'sig',img});dlg.close();sigPlace(img)};
+ if(old)$('sOld').onclick=()=>{dlg.close();sigPlace(old.img)};
+}
+async function sigPlace(img){zoom(1);const im=await load(img);sig={img,x:.68,y:.82,w:.22,k:im.height/im.width};const B=$('sigBox');B.firstElementChild.src=img;B.hidden=false;pgUi();requestAnimationFrame(()=>{fit();sigDraw()})}
+const sigL=()=>Math.max($('pgImg').offsetWidth,$('pgImg').offsetHeight);
+function sigDraw(){const s=$('sigBox').style;s.left=sig.x*100+'%';s.top=sig.y*100+'%';s.width=sig.w*sigL()+'px'}
+function sigEnd(){sig=null;$('sigBox').hidden=true;pgUi()}
+let sd=null;$('sigBox').onpointerdown=e=>{e.preventDefault();e.stopPropagation();$('sigBox').setPointerCapture(e.pointerId);sd={r:e.target.tagName==='I',x:e.clientX,y:e.clientY,s:{...sig}}};
+$('sigBox').onpointermove=e=>{if(!sd)return;const dx=e.clientX-sd.x,dy=e.clientY-sd.y,i=$('pgImg');if(sd.r)sig.w=Math.min(.9,Math.max(.05,sd.s.w+2*dx/sigL()));else{sig.x=cl1(sd.s.x+dx/i.offsetWidth);sig.y=cl1(sd.s.y+dy/i.offsetHeight)}sigDraw()};
+$('sigBox').onpointerup=$('sigBox').onpointercancel=()=>sd=null;
+
+/* ---------- кнопки ---------- */
+const ACT={back:()=>{if(history.state?.d>0&&(view!=='page'||$('sigBox').hidden&&!edit))history.back();else back()},shoot:()=>shoot('doc'),gallery:()=>{mode=doc?doc.kind:'doc';$('fGal').click()},
+ idmode:()=>{openDlg(`<h2>Паспорт или карта</h2><p>Снимите нужные страницы или обе стороны. Фон обрежется, и всё ляжет на один лист A4.</p><div class="rowb"><button id="idG">${ico('img')}Из галереи</button><button class="pri" id="idC">${ico('cam')}Снять</button></div>`);$('idG').onclick=()=>{dlg.close();mode='id';$('fGal').click()};$('idC').onclick=()=>{dlg.close();shoot('id')}},
+ rename:()=>rename(doc),docmenu:()=>docMenu(doc,true),export:()=>exportDlg(),ocrdoc:()=>pages.length&&ocrDlg(pages),ocrpage:()=>ocrDlg([pages[pg]]),
+ instoff:()=>{ls.set('inst',1);$('inst').hidden=true},
+ onefile:()=>oneDlg(false),share:()=>oneDlg(true),selall:()=>{pages.forEach(p=>sel.add(p.id));drawDoc()},selnone:()=>{sel.clear();drawDoc()},
+ cropok:()=>cropOk(),cropfull:()=>{cq=FULL();cropDraw()},croprot:()=>{cr=(cr+1)&3;cropLayout()},cropauto:async()=>{const r=await work('detect',pix(small(cc,1100)));if(!r.conf)return toast('Края не видны, поправьте углы вручную');cq=r.quad;cropDraw()},
+ edit:()=>{edit=true;zoom(1);pgUi()},editoff:()=>{edit=false;pgUi()},
+ recrop:()=>cropOpen(pages[pg]),rot:()=>{turn(pages[pg]);redo()},prev:()=>{if(pg){pg--;drawPage()}},next:()=>{if(pg<pages.length-1){pg++;drawPage()}},
+ sign:()=>pages[pg].sigs?.length?openSig():signDlg(),sigcancel:()=>sigEnd(),sigok:()=>{const p=pages[pg];(p.sigs=p.sigs||[]).push({img:sig.img,x:sig.x,y:sig.y,w:sig.w,a:0});sigEnd();redo()},
+ delpage:()=>ask('Удалить страницу?','Вернуть её не получится.','Удалить',async()=>{const [p]=pages.splice(pg,1);sel.delete(p.id);await db.del('pages',p.id);if(!pages.length)return delDoc(doc);await touch();pg=Math.min(pg,pages.length-1);drawPage()})};
+function openSig(){openDlg('<h2>Подпись</h2><div class="menu"><button id="sAdd">Добавить ещё одну</button><button id="sRem" class="del">Убрать подписи со страницы</button></div>');$('sAdd').onclick=()=>signDlg();$('sRem').onclick=()=>{dlg.close();pages[pg].sigs=[];redo()}}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.a){if(busy)return;return ACT[d.a]()}
+ if(d.open)return openDoc(d.open);if(d.menu)return docMenu(docs.find(x=>x.id===d.menu));
+ if(d.sel){const id=pages[d.sel].id;sel.delete(id)||sel.add(id);drawDoc();return document.querySelector(`[data-sel="${d.sel}"]`)?.focus({preventScroll:true})}
+ if(d.page){pg=+d.page;return pages[pg].chk?cropOpen(pages[pg]):go('page')}
+ if(d.sheet){doc.sheet=d.sheet;await touch();return drawDoc()}
+ if(d.mv){const [i,s]=d.mv.split(',').map(Number);[pages[i],pages[i+s]]=[pages[i+s],pages[i]];await touch();drawDoc()}});
+$('q').oninput=drawHome;
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();if(view==='home'||view==='doc'){mode=doc?doc.kind:'doc';addFiles(e.dataTransfer.files,mode)}});
+/* свернули — камеру отпускаем, вернулись — включаем снова, снятое остаётся */
+document.addEventListener('visibilitychange',()=>{if(view!=='cam')return;if(document.hidden){if(stream)camStop()}else if(!stream&&!busy)camStart(true)});
+window.appBack=()=>{if(view==='home'&&!dlg.open)return false;back();return true}; /* кнопка «Назад» в Android-приложении */
+
+(async()=>{try{history.replaceState({d:0},'')}catch(e){}await openDb();try{docs=await db.all('docs')}catch(e){}drawHome();
+ const f=camFlag();if(f&&!top0){mode=f.mode;if(f.doc&&docs.some(d=>d.id===f.doc))await openDoc(f.doc);camStart()}})();
+$('inst').hidden=!(WEB&&IOS&&!HOMEAPP&&!ls.get('inst'));
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||WEB)&&top0&&!NAT)navigator.serviceWorker.register('sw.js').then(()=>WEB&&warm()).catch(()=>{})}catch(e){}
+/* Заранее скачиваем библиотеки и языки, чтобы без интернета работало всё, а не только съёмка */
+async function warm(){
+ await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(ok=>navigator.serviceWorker.addEventListener('controllerchange',ok,{once:true}));
+ let n=0;for(const f of ['pdf.min.js','pdf.worker.min.js','tesseract.min.js','worker.min.js','tesseract-core-simd-lstm.wasm.js','tesseract-core-lstm.wasm.js'].map(f=>'lib/'+f).concat(Object.keys(LANG).map(l=>`ocr/${l}.traineddata.gz`)))if(!await caches.match(new URL(f,document.baseURI).href)){const r=await fetch(f);if(!r.ok)throw new Error(f);await r.arrayBuffer();n++}
+ document.documentElement.dataset.offline='1';if(n&&$('toast').hidden)toast('«Сканер» готов работать без интернета',5000)}
+}
+</script>
+</body>
+</html>
